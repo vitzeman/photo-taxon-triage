@@ -1,0 +1,11 @@
+.git
+.venv
+.env
+data
+sample_images
+examples/images
+tests
+__pycache__
+*.pyc
+frontend/node_modules
+frontend/dist

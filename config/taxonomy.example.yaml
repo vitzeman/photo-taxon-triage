@@ -1,0 +1,121 @@
+# Example multi-question closed-set image classification taxonomy for Clef-Flash.
+#
+# One YAML file can define any number of questions across four types:
+#   - multilabel: Multiple answers may apply at once (compiled to Clef-Flash `noul` checks).
+#   - choice:     Mutually exclusive single answer (compiled to a Clef-Flash `choice` check).
+#   - boolean:    Binary yes/no check (compiled to a Clef-Flash `noul` check).
+#   - score:      Ordered rubric rating (compiled to a Clef-Flash `score` check).
+#
+# Option entries may be written either as a short string description:
+#   dog: "A dog or puppy is visible."
+# or as a mapping with a per-option probability threshold (for multilabel):
+#   text_overlay:
+#     description: "Printed or overlaid text, captions, or subtitles are visible."
+#     threshold: 0.70
+#
+# Conditional follow-up questions can be gated with an optional `when` clause
+# (supports equals, not_equals, in, not_in, contains_all, gte, gt, lte, lt, and
+# all/any/not combinators) plus an optional `default_answer` applied when skipped.
+# See docs/conditional-questions.md for full syntax and worked examples.
+# Optional per-question XMP sidecar export settings (excluded from taxonomy_hash so
+# changing them never requires GPU re-classification):
+#   xmp_export: false   # Exclude this question from exported .xmp sidecars (default: true).
+#   xmp_rating: true    # Explicitly map a 1-5 score question to <xmp:Rating> (or false to skip).
+
+version: "1.0"
+name: "General Photo Library Taxonomy"
+description: "Multi-question classification covering scene, subjects, moods, lighting, usability, and aesthetics."
+state_prompt: "Analyze the attached photograph carefully and answer the schema questions based only on visual evidence."
+default_threshold: 0.55
+
+questions:
+  - id: subjects
+    title: "Subjects & Contents"
+    type: multilabel
+    instructions: "Select every subject or object clearly visible in the image."
+    threshold: 0.55
+    options:
+      person: "One or more people or human faces are clearly visible."
+      pet_or_animal: "A dog, cat, bird, wildlife, or other animal is present."
+      food_or_drink: "Meals, snacks, desserts, or beverages are a notable element."
+      vehicle: "A car, motorcycle, bicycle, train, boat, or aircraft is visible."
+      building_or_architecture: "Buildings, interiors, bridges, or notable architectural structures."
+      nature_landscape: "Mountains, forests, water bodies, sky, plants, or natural scenery."
+      document_or_receipt:
+        description: "A scanned document, printed page, bill, receipt, or form."
+        threshold: 0.65
+      screenshot_or_ui:
+        description: "A digital screenshot of a phone, computer desktop, website, or app."
+        threshold: 0.65
+      text_heavy:
+        description: "Large amounts of readable text, signs, slides, or whiteboards."
+        threshold: 0.60
+
+  - id: scene_type
+    title: "Scene Setting"
+    type: choice
+    instructions: "Which single setting best describes where this image was captured?"
+    options:
+      indoor: "Taken inside a building, room, vehicle, or enclosed space."
+      outdoor_urban: "Outdoors in a city, street, park, or built-up environment."
+      outdoor_nature: "Outdoors in a rural, mountain, beach, forest, or wild environment."
+      digital_graphic: "A screenshot, meme, diagram, illustration, or digitally generated image."
+      other: "Unclear, studio backdrop, macro close-up, or does not fit the above."
+
+  - id: lighting
+    title: "Lighting Condition"
+    type: choice
+    instructions: "What is the dominant lighting condition in the photo?"
+    options:
+      bright_daylight: "Direct or bright natural daylight."
+      golden_hour: "Warm, low-angle sunrise or sunset light."
+      overcast_or_shade: "Soft, diffused daylight without harsh shadows."
+      indoor_artificial: "Lit mainly by indoor lamps, overhead lights, or screens."
+      night_low_light: "Nighttime, dusk, or noticeably dark low-light scene."
+
+  - id: moods
+    title: "Atmosphere & Style"
+    type: multilabel
+    instructions: "Which moods or visual styles apply to this image?"
+    threshold: 0.60
+    options:
+      candid_moment: "Natural, unposed everyday moment."
+      posed_portrait: "Subject appears posed or looking directly at the camera."
+      action_motion: "Dynamic movement, sports, or active motion."
+      calm_minimal: "Clean, uncluttered, peaceful, or minimalist composition."
+      vibrant_colorful: "Rich, saturated, or prominent color palette."
+      monochrome: "Black and white, grayscale, or sepia tones."
+
+  - id: is_blurry_or_unusable
+    title: "Blurry / Low Quality"
+    type: boolean
+    instructions: "Is this image significantly blurry, accidentally shot, severely over/underexposed, or otherwise unusable?"
+    threshold: 0.65
+    true_criteria: "Severely out of focus, heavy motion blur, accidental pocket shot, or unusable exposure."
+    false_criteria: "Adequately sharp and exposed enough to keep in a photo library."
+
+  - id: aesthetic_score
+    title: "Aesthetic Quality"
+    type: score
+    instructions: "Rate the overall composition, lighting, and visual appeal of the image."
+    options:
+      "1": "Very poor: accidental, broken, unreadable, or visually unpleasant."
+      "2": "Below average: functional snapshot with noticeable framing or lighting flaws."
+      "3": "Average: decent everyday photo or clear informational image."
+      "4": "Good: pleasing composition, nice light, or strong memorable subject."
+      "5": "Excellent: standout photography worthy of highlighting or printing."
+
+  - id: nudity_exposure_score
+    title: "Nudity Exposure Level"
+    type: score
+    when:
+      question: subjects
+      in:
+        - person
+    instructions: "Rate the overall level of skin exposure or nudity visible on the detected person(s)."
+    options:
+      "1": "No person visible, or fully covered in everyday, formal, or outerwear clothing."
+      "2": "Casual warm-weather or athletic attire showing arms, legs, or midriff (e.g., regular shorts, tank tops, sportswear)."
+      "3": "Swimwear or beachwear (bikinis, one-piece swimsuits, swim trunks, board shorts)."
+      "4": "Lingerie, undergarments, sheer intimate wear, or partial nudity (topless, exposed buttocks, or obscured nudity)."
+      "5": "Fully nude with intimate areas clearly exposed."

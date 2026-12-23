@@ -1,0 +1,72 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: image-classifier-ollama
+    restart: unless-stopped
+    environment:
+      # Tuned for RTX 3070 (8 GB VRAM): keep only one model loaded and serialize requests.
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "10m"
+      OLLAMA_HOST: "0.0.0.0:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: image-classifier-ollama-init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: "http://ollama:11434"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-clef-flash}"
+    entrypoint: ["/bin/sh", "-c", "ollama pull \"$OLLAMA_MODEL\""]
+    restart: "no"
+
+  app:
+    build: .
+    container_name: image-classifier-app
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      IMAGES_DIR: "/images"
+      HOST_IMAGES_DIR: "${IMAGES_DIR:-./examples/images}"
+      DATASET_NAME: "${DATASET_NAME:-}"
+      DATA_DIR: "/data"
+      TAXONOMY_PATH: "${TAXONOMY_PATH:-/config/taxonomy.example.yaml}"
+      DATABASE_URL: "${DATABASE_URL:-}"
+      THUMBNAIL_DIR: "/data/thumbnails"
+      OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-http://ollama:11434}"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-clef-flash}"
+      OLLAMA_TIMEOUT_SECONDS: "${OLLAMA_TIMEOUT_SECONDS:-180}"
+      MAX_INFERENCE_DIM: "${MAX_INFERENCE_DIM:-1024}"
+      MAX_QUESTIONS_PER_REQUEST: "${MAX_QUESTIONS_PER_REQUEST:-24}"
+      THUMBNAIL_SIZE: "${THUMBNAIL_SIZE:-384}"
+    volumes:
+      - "${IMAGES_DIR:-./examples/images}:/images:${IMAGES_MOUNT_MODE:-rw}"
+      - "./config:/config:ro"
+      - "${DATA_DIR:-classifier_data}:/data"
+
+volumes:
+  ollama_data:
+  classifier_data:
